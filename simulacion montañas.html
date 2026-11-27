@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Sumas de Riemann — Perfil Montañoso</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #dce3ec;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --left-fill: rgba(37, 99, 235, 0.28);
+      --left-stroke: #1d4ed8;
+      --right-fill: rgba(217, 119, 6, 0.28);
+      --right-stroke: #b45309;
+      --mountain-top: #0f766e;
+      --accent: #059669;
+      --accent-soft: #ecfdf5;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    header p {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .badge-domain {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 410px;
+      cursor: crosshair;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .swatch-mountain {
+      background: linear-gradient(180deg, rgba(15, 118, 110, 0.35), rgba(15, 118, 110, 0.15));
+      border-top: 2.5px solid var(--mountain-top);
+    }
+
+    .swatch-rect-left {
+      background: var(--left-fill);
+      border: 1.5px solid var(--left-stroke);
+    }
+
+    .swatch-rect-right {
+      background: var(--right-fill);
+      border: 1.5px solid var(--right-stroke);
+    }
+
+    .swatch-point {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #dc2626;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px #dc2626;
+    }
+
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    button.btn-option {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 10px 8px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button.btn-option:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    button.btn-option.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
+    }
+
+    .endpoint-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button.btn-endpoint {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    button.btn-endpoint span.sub {
+      font-size: 0.76rem;
+      font-weight: 400;
+      opacity: 0.85;
+    }
+
+    button.btn-endpoint.active-left {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #fff;
+    }
+
+    button.btn-endpoint.active-right {
+      background: #b45309;
+      border-color: #b45309;
+      color: #fff;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .metric-box .label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .metric-box .value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-box.highlight-area {
+      background: var(--primary-soft);
+      border-color: #bfdbfe;
+    }
+
+    .metric-box.highlight-area .value {
+      color: var(--primary);
+    }
+
+    .reference-box {
+      background: var(--accent-soft);
+      border: 1px solid #a7f3d0;
+      border-left: 4px solid var(--accent);
+      border-radius: 9px;
+      padding: 14px 16px;
+    }
+
+    .reference-box .ref-header {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #065f46;
+    }
+
+    .reference-box .ref-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #047857;
+      margin: 4px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reference-box .ref-method {
+      font-size: 0.82rem;
+      color: #065f46;
+      line-height: 1.4;
+    }
+
+    .table-container {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-weight: 700;
+      text-align: right;
+      padding: 12px 14px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th:first-child {
+      text-align: left;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    tbody tr:hover {
+      background: #f1f5f9;
+    }
+
+    tbody tr.selected-row {
+      background: var(--primary-soft);
+      font-weight: 600;
+    }
+
+    tbody td {
+      padding: 11px 14px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    tbody td:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+
+    .pill-tag {
+      display: inline-block;
+      font-size: 0.74rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-left: 6px;
+      font-weight: 600;
+    }
+
+    .table-hint {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Simulador de Área Bajo la Curva: Paisaje Montañoso</h1>
+        <p>Aproximación mediante Sumas de Riemann sobre perfil lineal a trozos (interpolación por segmentos rectos)</p>
+      </div>
+      <div class="badge-domain">Dominio: x ∈ [0, 12] cm  |  L = 12 cm</div>
+    </header>
+
+    <div class="main-grid">
+      <!-- Panel Gráfico -->
+      <section class="card">
+        <div class="card-title">
+          <span>Perfil Topográfico y Rectángulos de Aproximación</span>
+          <span id="chart-subtitle" style="font-size: 0.85rem; font-weight: 500; color: var(--text-muted);">
+            n = 6 | Extremo Izquierdo
+          </span>
+        </div>
+
+        <div class="canvas-wrapper" id="canvas-wrapper">
+          <canvas id="riemannCanvas"></canvas>
+          <div class="tooltip" id="tooltip"></div>
+        </div>
+
+        <div class="legend">
+          <div class="legend-item">
+            <span class="swatch swatch-mountain"></span>
+            <span>Silueta de montañas (segmentos rectos)</span>
+          </div>
+          <div class="legend-item">
+            <span class="swatch swatch-point"></span>
+            <span>7 puntos medidos (cm)</span>
+          </div>
+          <div class="legend-item">
+            <span class="swatch swatch-rect-left" id="legend-rect-swatch"></span>
+            <span id="legend-rect-text">Rectángulos (altura por la izquierda)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel de Controles e Indicadores -->
+      <aside class="card controls-stack">
+        <div class="control-group">
+          <label>1. Número de rectángulos (n)</label>
+          <div class="btn-grid" id="n-buttons">
+            <button type="button" class="btn-option" data-n="3">n = 3</button>
+            <button type="button" class="btn-option active" data-n="6">n = 6</button>
+            <button type="button" class="btn-option" data-n="12">n = 12</button>
+            <button type="button" class="btn-option" data-n="24">n = 24</button>
+            <button type="button" class="btn-option" data-n="60">n = 60</button>
+            <button type="button" class="btn-option" data-n="600">Máximo (600)</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label>2. Extremo de evaluación de altura</label>
+          <div class="endpoint-toggle">
+            <button type="button" class="btn-endpoint active-left" id="btn-left" data-side="left">
+              <span>Izquierda</span>
+              <span class="sub">Altura en f(xᵢ)</span>
+            </button>
+            <button type="button" class="btn-endpoint" id="btn-right" data-side="right">
+              <span>Derecha</span>
+              <span class="sub">Altura en f(xᵢ₊₁)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label>3. Indicadores en tiempo real</label>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="label">Rectángulos (n)</div>
+              <div class="value" id="metric-n">6</div>
+            </div>
+            <div class="metric-box">
+              <div class="label">Ancho (Δx)</div>
+              <div class="value" id="metric-dx">2.0000 cm</div>
+            </div>
+            <div class="metric-box highlight-area">
+              <div class="label">Área Estimada</div>
+              <div class="value" id="metric-area">46.0000 cm²</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="reference-box">
+          <div class="ref-header">Aproximación de referencia de la integral</div>
+          <div class="ref-value" id="ref-area-value">48.0000 cm²</div>
+          <div class="ref-method">
+            <strong>Método:</strong> Regla del Punto Medio con el máximo de subintervalos (<strong>n = 600</strong>, Δx = 0.02 cm), evaluando la altura en el centro de cada subintervalo sobre el perfil lineal a trozos.
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Tabla Resumen Comparativa -->
+    <section class="card">
+      <div class="card-title">
+        <span>Tabla Resumen Comparativa de Convergencia</span>
+        <span class="table-hint">Haz clic en cualquier fila para visualizarla en el gráfico</span>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Número de rectángulos (n)</th>
+              <th>Ancho Δx (cm)</th>
+              <th>Área por la izquierda (cm²)</th>
+              <th>Área por la derecha (cm²)</th>
+              <th>Diferencia absoluta |Área Izq − Área Der| (cm²)</th>
+            </tr>
+          </thead>
+          <tbody id="comparison-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATOS DE ENTRADA Y MODELO MATEMÁTICO (INTERPOLACIÓN LINEAL A TROZOS)
+    // =========================================================================
+    const X_MIN = 0;
+    const X_MAX = 12;
+    const LENGTH_L = X_MAX - X_MIN; // 12 cm
+    const MAX_N = 600;
+    const PRESET_N = [3, 6, 12, 24, 60, 600];
+
+    // 7 puntos medidos (x en cm, y en cm)
+    const MOUNTAIN_POINTS = [
+      { x: 0,  y: 2.25 },
+      { x: 2,  y: 5.00 },
+      { x: 4,  y: 4.50 },
+      { x: 6,  y: 4.00 },
+      { x: 8,  y: 3.25 },
+      { x: 10, y: 5.50 },
+      { x: 12, y: 4.25 }
+    ];
+
+    // Estado de la aplicación
+    const state = {
+      n: 6,
+      side: "left" // "left" | "right"
+    };
+
+    /**
+     * Evalúa f(x) uniendo secuencialmente los 7 puntos con segmentos de recta.
+     */
+    function evaluateMountainHeight(x) {
+      if (x <= MOUNTAIN_POINTS[0].x) return MOUNTAIN_POINTS[0].y;
+      const last = MOUNTAIN_POINTS[MOUNTAIN_POINTS.length - 1];
+      if (x >= last.x) return last.y;
+
+      for (let i = 0; i < MOUNTAIN_POINTS.length - 1; i++) {
+        const p0 = MOUNTAIN_POINTS[i];
+        const p1 = MOUNTAIN_POINTS[i + 1];
+        if (x >= p0.x && x <= p1.x) {
+          const t = (x - p0.x) / (p1.x - p0.x);
+          return p0.y + t * (p1.y - p0.y);
+        }
+      }
+      return last.y;
+    }
+
+    /**
+     * Calcula la suma de Riemann para un n y método dado ("left", "right", "midpoint").
+     */
+    function computeRiemannSum(n, method) {
+      const dx = LENGTH_L / n;
+      let sum = 0;
+
+      for (let i = 0; i < n; i++) {
+        let sampleX;
+        if (method === "left") {
+          sampleX = X_MIN + i * dx;
+        } else if (method === "right") {
+          sampleX = X_MIN + (i + 1) * dx;
+        } else {
+          // Punto medio
+          sampleX = X_MIN + (i + 0.5) * dx;
+        }
+        sum += evaluateMountainHeight(sampleX) * dx;
+      }
+      return sum;
+    }
+
+    // Valor de referencia: Punto medio con n = 600
+    const REFERENCE_AREA = computeRiemannSum(MAX_N, "midpoint");
+
+    // =========================================================================
+    // 2. RENDERIZADO EN LIENZO CANVAS (ALTA RESOLUCIÓN / RETINA)
+    // =========================================================================
+    const canvas = document.getElementById("riemannCanvas");
+    const ctx = canvas.getContext("2d");
+    const tooltip = document.getElementById("tooltip");
+    const canvasWrapper = document.getElementById("canvas-wrapper");
+
+    // Márgenes internos del área de trazado
+    const PADDING = { top: 28, right: 28, bottom: 48, left: 56 };
+    const Y_MIN = 0;
+    const Y_MAX = 6.5;
+
+    function getPlotMetrics(width, height) {
+      const plotW = width - PADDING.left - PADDING.right;
+      const plotH = height - PADDING.top - PADDING.bottom;
+      return {
+        plotW,
+        plotH,
+        toCanvasX: (x) => PADDING.left + ((x - X_MIN) / (X_MAX - X_MIN)) * plotW,
+        toCanvasY: (y) => PADDING.top + plotH - ((y - Y_MIN) / (Y_MAX - Y_MIN)) * plotH,
+        toDataX: (cx) => X_MIN + ((cx - PADDING.left) / plotW) * (X_MAX - X_MIN),
+        toDataY: (cy) => Y_MIN + ((PADDING.top + plotH - cy) / plotH) * (Y_MAX - Y_MIN)
+      };
+    }
+
+    function drawChart() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const width = rect.width;
+      const height = rect.height;
+      const { plotW, plotH, toCanvasX, toCanvasY } = getPlotMetrics(width, height);
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Cuadrícula y marcas de ejes
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#475569";
+
+      // Líneas horizontales (eje Y de 0 a 6 cm)
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let y = 0; y <= 6; y += 1) {
+        const cy = toCanvasY(y);
+        ctx.beginPath();
+        ctx.moveTo(PADDING.left, cy);
+        ctx.lineTo(PADDING.left + plotW, cy);
+        ctx.stroke();
+
+        ctx.fillText(`${y}`, PADDING.left - 10, cy);
+      }
+
+      // Líneas verticales (eje X de 0 a 12 cm cada 1 cm)
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let x = 0; x <= 12; x += 1) {
+        const cx = toCanvasX(x);
+        ctx.beginPath();
+        ctx.moveTo(cx, PADDING.top);
+        ctx.lineTo(cx, PADDING.top + plotH);
+        ctx.stroke();
+
+        ctx.fillText(`${x}`, cx, PADDING.top + plotH + 8);
+      }
+
+      // 2. Silueta sombreada del paisaje montañoso
+      const mountainGrad = ctx.createLinearGradient(0, PADDING.top, 0, PADDING.top + plotH);
+      mountainGrad.addColorStop(0, "rgba(15, 118, 110, 0.30)");
+      mountainGrad.addColorStop(1, "rgba(15, 118, 110, 0.08)");
+
+      ctx.beginPath();
+      ctx.moveTo(toCanvasX(MOUNTAIN_POINTS[0].x), toCanvasY(0));
+      for (const pt of MOUNTAIN_POINTS) {
+        ctx.lineTo(toCanvasX(pt.x), toCanvasY(pt.y));
+      }
+      ctx.lineTo(toCanvasX(MOUNTAIN_POINTS[MOUNTAIN_POINTS.length - 1].x), toCanvasY(0));
+      ctx.closePath();
+      ctx.fillStyle = mountainGrad;
+      ctx.fill();
+
+      // 3. Rectángulos de Riemann
+      const n = state.n;
+      const dx = LENGTH_L / n;
+      const isLeft = state.side === "left";
+
+      ctx.fillStyle = isLeft ? "rgba(37, 99, 235, 0.26)" : "rgba(217, 119, 6, 0.26)";
+      ctx.strokeStyle = isLeft ? "#1d4ed8" : "#b45309";
+      // Ajustar grosor de borde cuando n=600 para evitar saturación visual
+      ctx.lineWidth = n >= 200 ? 0.35 : n >= 60 ? 0.8 : 1.35;
+
+      const baseLineY = toCanvasY(0);
+
+      for (let i = 0; i < n; i++) {
+        const x0 = X_MIN + i * dx;
+        const x1 = x0 + dx;
+        const sampleX = isLeft ? x0 : x1;
+        const h = evaluateMountainHeight(sampleX);
+
+        const cx0 = toCanvasX(x0);
+        const cx1 = toCanvasX(x1);
+        const cyTop = toCanvasY(h);
+
+        const rectW = cx1 - cx0;
+        const rectH = baseLineY - cyTop;
+
+        ctx.fillRect(cx0, cyTop, rectW, rectH);
+        ctx.strokeRect(cx0, cyTop, rectW, rectH);
+      }
+
+      // 4. Borde superior exacto de las montañas (segmentos rectos)
+      ctx.beginPath();
+      ctx.moveTo(toCanvasX(MOUNTAIN_POINTS[0].x), toCanvasY(MOUNTAIN_POINTS[0].y));
+      for (let i = 1; i < MOUNTAIN_POINTS.length; i++) {
+        ctx.lineTo(toCanvasX(MOUNTAIN_POINTS[i].x), toCanvasY(MOUNTAIN_POINTS[i].y));
+      }
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 2.75;
+      ctx.lineJoin = "miter";
+      ctx.stroke();
+
+      // 5. Ejes principales X e Y
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      // Eje Y
+      ctx.moveTo(PADDING.left, PADDING.top);
+      ctx.lineTo(PADDING.left, PADDING.top + plotH);
+      // Eje X
+      ctx.lineTo(PADDING.left + plotW, PADDING.top + plotH);
+      ctx.stroke();
+
+      // Etiquetas de ejes con unidades
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "600 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Posición horizontal x (cm)", PADDING.left + plotW / 2, height - 14);
+
+      ctx.save();
+      ctx.translate(16, PADDING.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("Altura y (cm)", 0, 0);
+      ctx.restore();
+
+      // 6. Remarcar los 7 puntos medidos
+      for (const pt of MOUNTAIN_POINTS) {
+        const cx = toCanvasX(pt.x);
+        const cy = toCanvasY(pt.y);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#dc2626";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 3. INTERACTIVIDAD DEL RATÓN SOBRE EL LIENZO (TOOLTIP DE COORDENADAS)
+    // =========================================================================
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      const { plotW, plotH, toDataX, toCanvasX, toCanvasY } = getPlotMetrics(rect.width, rect.height);
+
+      if (
+        mouseX < PADDING.left ||
+        mouseX > PADDING.left + plotW ||
+        mouseY < PADDING.top ||
+        mouseY > PADDING.top + plotH
+      ) {
+        tooltip.style.opacity = "0";
+        return;
+      }
+
+      // Verificar proximidad a alguno de los 7 puntos medidos
+      let hoveredPoint = null;
+      for (const pt of MOUNTAIN_POINTS) {
+        const px = toCanvasX(pt.x);
+        const py = toCanvasY(pt.y);
+        if (Math.hypot(mouseX - px, mouseY - py) <= 10) {
+          hoveredPoint = pt;
+          break;
+        }
+      }
+
+      if (hoveredPoint) {
+        tooltip.innerHTML = `<strong>Punto medido:</strong> (${hoveredPoint.x} cm, ${hoveredPoint.y.toFixed(2)} cm)`;
+      } else {
+        const xVal = Math.max(X_MIN, Math.min(X_MAX, toDataX(mouseX)));
+        const yVal = evaluateMountainHeight(xVal);
+        tooltip.innerHTML = `x = ${xVal.toFixed(2)} cm  |  y(x) = ${yVal.toFixed(3)} cm`;
+      }
+
+      const wrapperRect = canvasWrapper.getBoundingClientRect();
+      let leftPos = e.clientX - wrapperRect.left + 12;
+      let topPos = e.clientY - wrapperRect.top - 34;
+
+      if (leftPos + 210 > wrapperRect.width) {
+        leftPos = e.clientX - wrapperRect.left - 215;
+      }
+      if (topPos < 6) {
+        topPos = e.clientY - wrapperRect.top + 14;
+      }
+
+      tooltip.style.left = `${leftPos}px`;
+      tooltip.style.top = `${topPos}px`;
+      tooltip.style.opacity = "1";
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      tooltip.style.opacity = "0";
+    });
+
+    // =========================================================================
+    // 4. ACTUALIZACIÓN DE INTERFAZ, CONTROLES Y TABLA COMPARATIVA
+    // =========================================================================
+    function buildComparisonTable() {
+      const tbody = document.getElementById("comparison-tbody");
+      tbody.innerHTML = "";
+
+      PRESET_N.forEach((nVal) => {
+        const dx = LENGTH_L / nVal;
+        const leftArea = computeRiemannSum(nVal, "left");
+        const rightArea = computeRiemannSum(nVal, "right");
+        const absDiff = Math.abs(leftArea - rightArea);
+
+        const tr = document.createElement("tr");
+        tr.dataset.n = String(nVal);
+        if (nVal === state.n) tr.classList.add("selected-row");
+
+        const labelBadge = nVal === MAX_N ? `<span class="pill-tag">Máximo</span>` : "";
+
+        tr.innerHTML = `
+          <td>${nVal} ${labelBadge}</td>
+          <td>${dx.toFixed(4)} cm</td>
+          <td>${leftArea.toFixed(4)} cm²</td>
+          <td>${rightArea.toFixed(4)} cm²</td>
+          <td>${absDiff.toFixed(4)} cm²</td>
+        `;
+
+        tr.addEventListener("click", () => {
+          state.n = nVal;
+          updateUI();
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateUI() {
+      const dx = LENGTH_L / state.n;
+      const currentArea = computeRiemannSum(state.n, state.side);
+      const isLeft = state.side === "left";
+
+      // Actualizar botones de n
+      document.querySelectorAll("#n-buttons .btn-option").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.n) === state.n);
+      });
+
+      // Actualizar botones de extremo
+      const btnLeft = document.getElementById("btn-left");
+      const btnRight = document.getElementById("btn-right");
+      btnLeft.className = `btn-endpoint ${isLeft ? "active-left" : ""}`;
+      btnRight.className = `btn-endpoint ${!isLeft ? "active-right" : ""}`;
+
+      // Actualizar indicadores numéricos
+      document.getElementById("metric-n").textContent = state.n;
+      document.getElementById("metric-dx").textContent = `${dx.toFixed(4)} cm`;
+      document.getElementById("metric-area").textContent = `${currentArea.toFixed(4)} cm²`;
+
+      // Actualizar subtítulo y leyenda del gráfico
+      const sideLabel = isLeft ? "Extremo Izquierdo" : "Extremo Derecho";
+      document.getElementById("chart-subtitle").textContent = `n = ${state.n} | ${sideLabel}`;
+
+      const swatch = document.getElementById("legend-rect-swatch");
+      swatch.className = `swatch ${isLeft ? "swatch-rect-left" : "swatch-rect-right"}`;
+      document.getElementById("legend-rect-text").textContent = isLeft
+        ? "Rectángulos (altura por la izquierda)"
+        : "Rectángulos (altura por la derecha)";
+
+      // Resaltar fila activa en la tabla
+      document.querySelectorAll("#comparison-tbody tr").forEach((row) => {
+        row.classList.toggle("selected-row", Number(row.dataset.n) === state.n);
+      });
+
+      // Redibujar Canvas
+      drawChart();
+    }
+
+    // Eventos de botones de n
+    document.querySelectorAll("#n-buttons .btn-option").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.n = Number(btn.dataset.n);
+        updateUI();
+      });
+    });
+
+    // Eventos de selección de extremo
+    document.getElementById("btn-left").addEventListener("click", () => {
+      state.side = "left";
+      updateUI();
+    });
+
+    document.getElementById("btn-right").addEventListener("click", () => {
+      state.side = "right";
+      updateUI();
+    });
+
+    // Redibujo responsivo al cambiar el tamaño de ventana
+    window.addEventListener("resize", drawChart);
+
+    // Inicialización
+    document.getElementById("ref-area-value").textContent = `${REFERENCE_AREA.toFixed(4)} cm²`;
+    buildComparisonTable();
+    updateUI();
+  </script>
+</body>
+</html>
